@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Eye, EyeOff, KeyRound, Plus, RefreshCw, Server, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
 import { toast } from 'sonner'
 import { fetchProviderModels, isAbortError, providerErrorMessage } from '../api'
 import { ProviderModelSelect } from './ProviderModelSelect'
+import { ProviderPresetPicker } from './ProviderPresetPicker'
+import { findProviderPresetByBaseUrl, type ProviderPreset } from '../providers'
 import { providerDraftSchema, type ProviderFormValues } from '../validation'
 import { isDefaultProviderBaseUrl } from '../providerUrl'
 import {
@@ -73,6 +75,8 @@ export function ProviderDialog({
     formState: { errors, isSubmitting },
   } = useForm<ProviderFormValues>({ resolver: zodResolver(providerDraftSchema), defaultValues: emptyValues })
   const kind = watch('kind')
+  const baseUrlValue = watch('baseUrl')
+  const activePreset = useMemo(() => findProviderPresetByBaseUrl(baseUrlValue), [baseUrlValue])
   const contentRef = useRef<HTMLDivElement>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
@@ -190,6 +194,29 @@ export function ProviderDialog({
     },
     [],
   )
+
+  const applyPreset = (preset: ProviderPreset | null) => {
+    cancelModelRequest()
+    if (!preset) {
+      const previousPreset = findProviderPresetByBaseUrl(getValues('baseUrl'))
+      if (previousPreset && getValues('name').trim() === previousPreset.name) {
+        setValue('name', '', { shouldValidate: true, shouldDirty: true })
+      }
+      setValue('kind', 'openai-compatible', { shouldValidate: true })
+      setValue('baseUrl', '', { shouldValidate: true, shouldDirty: true })
+      return
+    }
+    const previousBaseUrl = getValues('baseUrl').trim()
+    setValue('name', preset.name, { shouldValidate: true, shouldDirty: true })
+    setValue('kind', preset.kind, { shouldValidate: true, shouldDirty: true })
+    setValue('baseUrl', preset.baseUrl, { shouldValidate: true, shouldDirty: true })
+    // Models belong to the vendor they came from; keeping them across a switch
+    // would leave ids that provider never serves.
+    if (previousBaseUrl !== preset.baseUrl && getValues('models').trim()) {
+      setAvailableModels([])
+      setValue('models', '', { shouldDirty: true })
+    }
+  }
 
   const handleFetchModels = async () => {
     const values = parseValues(getValues())
@@ -352,6 +379,17 @@ export function ProviderDialog({
           </div>
           <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(submit, handleInvalid)}>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-4 [overscroll-behavior:contain] max-[580px]:px-4">
+              <div className="mb-3 flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium text-[#aab0b1]">{t('dialog.preset')}</span>
+                <ProviderPresetPicker
+                  preset={activePreset}
+                  onSelect={applyPreset}
+                  describedBy="provider-preset-hint"
+                />
+                <small id="provider-preset-hint" className="text-[10px] leading-[1.45] text-[#687078]">
+                  {t('dialog.presetHint')}
+                </small>
+              </div>
               <div className="grid gap-3 min-[580px]:grid-cols-2">
                 <label className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-medium text-[#aab0b1]">{t('dialog.name')}</span>

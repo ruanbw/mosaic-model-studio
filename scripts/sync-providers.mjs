@@ -105,6 +105,14 @@ const kindFor = (id, npmPackage) => {
   return 'openai-compatible'
 }
 
+// The native SDKs build their own paths (`/v1/messages`, `/v1beta/...`), so a
+// vendor on a native kind has to keep the base URL this app's SDKs expect.
+const KIND_BASE_URLS = {
+  openai: 'https://api.openai.com/v1',
+  anthropic: 'https://api.anthropic.com',
+  gemini: 'https://generativelanguage.googleapis.com',
+}
+
 const asBaseUrl = (value) => {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
@@ -127,12 +135,13 @@ const providers = []
 
 for (const [id, entry] of Object.entries(catalog)) {
   if (SKIP.has(id)) continue
-  const baseUrl = asBaseUrl(entry.api) ?? KNOWN_BASE_URLS[id]
+  const kind = kindFor(id, entry.npm)
+  const baseUrl = KIND_BASE_URLS[kind] ?? asBaseUrl(entry.api) ?? KNOWN_BASE_URLS[id]
   if (!baseUrl) continue
   providers.push({
     id,
     name: entry.name ?? id,
-    kind: kindFor(id, entry.npm),
+    kind,
     baseUrl,
     ...(Array.isArray(entry.env) && entry.env.length ? { env: entry.env } : {}),
     ...(entry.doc ? { doc: entry.doc } : {}),

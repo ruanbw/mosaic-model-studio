@@ -15,15 +15,26 @@ export interface ProviderPreset {
 export const PROVIDER_PRESETS = catalog.providers as ProviderPreset[]
 export const PROVIDER_CATALOG_SYNCED_AT = catalog.syncedAt
 
-/** Vendors pulled to the top of the picker; the rest follow alphabetically. */
-export const FEATURED_PRESET_COUNT = 32
-
 const presetsById = new Map(PROVIDER_PRESETS.map((preset) => [preset.id, preset]))
 
 export const findProviderPreset = (id: string | null | undefined): ProviderPreset | undefined =>
   id ? presetsById.get(id) : undefined
 
-export const featuredProviderPresets = PROVIDER_PRESETS.slice(0, FEATURED_PRESET_COUNT)
+const trimUrl = (value: string) => value.trim().replace(/\/+$/, '').toLocaleLowerCase()
+
+// The base URL is what identifies a saved provider, so the picker reads it back
+// from the form instead of storing a preset id next to it. Sorted popular-first,
+// so a vendor that shares a URL with a reseller resolves to the vendor.
+const presetsByBaseUrl = new Map<string, ProviderPreset>()
+for (const preset of PROVIDER_PRESETS) {
+  const key = trimUrl(preset.baseUrl)
+  if (!presetsByBaseUrl.has(key)) presetsByBaseUrl.set(key, preset)
+}
+
+export const findProviderPresetByBaseUrl = (baseUrl: string | undefined): ProviderPreset | undefined => {
+  if (!baseUrl) return undefined
+  return presetsByBaseUrl.get(trimUrl(baseUrl))
+}
 
 export const searchProviderPresets = (query: string, limit = 50): ProviderPreset[] => {
   const needle = query.trim().toLocaleLowerCase()
