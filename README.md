@@ -17,7 +17,8 @@ Mosaic 是一个浏览器内的多模型工作台：使用同一段提示词选�
 
 ### 功能
 
-- 添加、编辑和删除 OpenAI、Anthropic、Google Gemini、OpenRouter 及自定义 OpenAI-compatible Provider
+- 内置 310 个平台的目录（来自 models.dev）：选平台、贴密钥即可，自定义平台才需要自己写 Base URL
+- 添加、编辑和删除 Provider，模型从下拉列表里挑
 - 从 Provider 获取模型列表，也支持手动输入模型 ID
 - 多选模型并行生成，结果支持排序、状态筛选、预览、重试和 ZIP 导出
 - API Key、Provider、模型、提示词和选择状态保存在浏览器 `localStorage`
@@ -79,18 +80,20 @@ VITE_WEBCONTAINER_API_KEY=
 
 ### Provider 配置
 
-1. 打开 **Providers** 页面。
-2. 添加 Provider，选择协议并填写 Base URL。
-3. 输入个人 API Key。
-4. 点击 **获取模型**，或手动填写模型 ID。
+1. 打开 **Providers** 页面，点击 **添加提供商**。
+2. 在 **平台** 里选厂商（内置 310 个，可搜索，常用的排在最前面）。选完接口协议和 Base URL 会自动填好，只需要粘贴该平台的 API Key。
+3. 只有选 **自定义平台** 时才需要自己写 Base URL——比如本地网关、公司内网代理。
+4. 点击 **获取模型**，或在下拉里手动填模型 ID。
 5. 返回 Studio，选择一个或多个模型并生成。
 
-| 协议 | 默认 Base URL | 默认 Origin |
+平台目录来自 [models.dev](https://models.dev)，随仓库以 `src/providers.catalog.json` 的形式发布（`pnpm sync:providers` 重新拉取）。同步脚本会补上 models.dev 省略的少数官方地址，并剔除需要资源名 / 区域而不是单一 Base URL 的厂商（Azure、Bedrock、Vertex 等）。
+
+| 协议 | Base URL | 说明 |
 | --- | --- | --- |
-| OpenAI | `https://api.openai.com/v1` | `https://api.openai.com` |
-| Anthropic | `https://api.anthropic.com` | `https://api.anthropic.com` |
-| Google Gemini | `https://generativelanguage.googleapis.com` | `https://generativelanguage.googleapis.com` |
-| OpenAI-compatible | `https://openrouter.ai/api/v1` | `https://openrouter.ai` |
+| OpenAI | `https://api.openai.com/v1` | 官方 SDK，含 `/v1` |
+| Anthropic | `https://api.anthropic.com` | 官方 SDK 自己拼 `/v1/messages`，不要带 `/v1` |
+| Google Gemini | `https://generativelanguage.googleapis.com` | 官方 SDK 自己拼 `v1beta` |
+| OpenAI-compatible | 平台填的地址 | DeepSeek、Moonshot、OpenRouter 等绝大多数厂商 |
 
 ### 导出项目
 
@@ -169,6 +172,7 @@ curl -I https://<your-deployment>.vercel.app
 ```text
 src/
 ├── api.ts                 # Provider SDK 与生成请求
+├── providers.catalog.json # 平台目录快照（pnpm sync:providers 生成）
 ├── App.tsx                # Studio 编排、取消、比较和历史
 ├── store.ts               # Zustand 持久化
 ├── project/               # 归一化、导出、历史
@@ -196,7 +200,8 @@ Mosaic is a browser-based multi-model workspace. It sends one prompt to several 
 
 ### Features
 
-- Add, edit, and remove OpenAI, Anthropic, Google Gemini, OpenRouter, and custom OpenAI-compatible providers
+- 310 platforms built in (from models.dev): pick one, paste a key, done — a custom platform is the only one that asks for a base URL
+- Add, edit, and remove providers, picking models from a dropdown
 - Discover models through provider APIs or enter model IDs manually
 - Run several models in parallel, then sort, filter, preview, retry, and export results as ZIP archives
 - Persist provider settings, API keys, prompts, model selection, and run history in browser `localStorage`
@@ -258,18 +263,20 @@ Every `VITE_` variable is exposed to the client. Use only a restricted WebContai
 
 ### Provider setup
 
-1. Open **Providers**.
-2. Add a provider, choose its protocol, and enter a Base URL.
-3. Enter a personal API key.
-4. Click **Fetch models**, or enter model IDs manually.
+1. Open **Providers** and click **Add provider**.
+2. Pick a **platform** — 310 vendors ship with the app, searchable, the common ones first. The protocol and base URL fill themselves in; paste that platform's API key and you are done.
+3. **Custom platform** is the only case that asks you to write a base URL yourself: a local gateway, an internal proxy, anything not in the catalogue.
+4. Click **Fetch models**, or add model IDs by hand in the dropdown.
 5. Return to Studio, select models, and generate.
 
-| Protocol | Default Base URL | Default origin |
+The platform catalogue comes from [models.dev](https://models.dev) and ships as `src/providers.catalog.json`; `pnpm sync:providers` refreshes it. The sync script fills in the handful of official URLs models.dev omits and drops vendors that need a resource name or a region rather than one base URL (Azure, Bedrock, Vertex, …).
+
+| Protocol | Base URL | Notes |
 | --- | --- | --- |
-| OpenAI | `https://api.openai.com/v1` | `https://api.openai.com` |
-| Anthropic | `https://api.anthropic.com` | `https://api.anthropic.com` |
-| Google Gemini | `https://generativelanguage.googleapis.com` | `https://generativelanguage.googleapis.com` |
-| OpenAI-compatible | `https://openrouter.ai/api/v1` | `https://openrouter.ai` |
+| OpenAI | `https://api.openai.com/v1` | Official SDK, `/v1` included |
+| Anthropic | `https://api.anthropic.com` | The SDK appends `/v1/messages`, so no `/v1` here |
+| Google Gemini | `https://generativelanguage.googleapis.com` | The SDK appends `v1beta` |
+| OpenAI-compatible | whatever the platform uses | DeepSeek, Moonshot, OpenRouter and most others |
 
 ### Cancellation, retry, and history
 
@@ -349,6 +356,7 @@ The response should include `Cross-Origin-Opener-Policy: same-origin` and `Cross
 src/
 ├── api.ts                 # Provider SDKs and generation requests
 ├── App.tsx                # Studio orchestration, cancellation, comparison, history
+├── providers.catalog.json # Platform catalogue snapshot (pnpm sync:providers)
 ├── store.ts               # Persisted Zustand state
 ├── project/               # Normalization, export, history
 ├── webcontainer/          # WebContainer lifecycle

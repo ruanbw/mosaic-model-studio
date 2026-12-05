@@ -1,5 +1,6 @@
 import { Check, Edit3, KeyRound, LockKeyhole, Plus, Server, Trash2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { PROVIDER_PRESETS } from '../providers'
 import type { Provider } from '../types'
 
 interface ProvidersViewProps {
@@ -176,7 +177,7 @@ export function ProvidersView({ providers, onAdd, onEdit, onDelete, providerDial
             </span>
             <strong className="text-xs font-medium">{t('providers.addNew')}</strong>
             <small className="max-w-full break-words text-center font-mono text-[9px] text-[#646c74]">
-              {t('providers.addNewCopy')}
+              {t('providers.addNewCopy', { count: PROVIDER_PRESETS.length })}
             </small>
           </button>
         </div>
