@@ -126,7 +126,8 @@ export function ProviderDialog({
   }, [])
 
   const showSchemaErrors = useCallback(
-    (issues: readonly { path: (string | number)[]; message: string }[]) => {
+    // Zod 4 issue paths are `PropertyKey[]`, so accept the wider shape and narrow per entry.
+    (issues: readonly { path: readonly PropertyKey[]; message: string }[]) => {
       clearErrors()
       let firstField: FieldPath<ProviderFormValues> | undefined
       for (const issue of issues) {
