@@ -3,9 +3,10 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Eye, EyeOff, KeyRound, Plus, RefreshCw, Server, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
+import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
 import { toast } from 'sonner'
 import { fetchProviderModels, isAbortError, providerErrorMessage } from '../api'
+import { ProviderModelSelect } from './ProviderModelSelect'
 import { providerDraftSchema, type ProviderFormValues } from '../validation'
 import { isDefaultProviderBaseUrl } from '../providerUrl'
 import {
@@ -38,6 +39,14 @@ const emptyValues: ProviderFormValues = {
 }
 const formFieldOrder: FieldPath<ProviderFormValues>[] = ['name', 'apiKey', 'baseUrl', 'models', 'kind']
 
+const splitModelIds = (value: string | undefined) =>
+  (value ?? '')
+    .split(/[\n,]/)
+    .map((model) => model.trim())
+    .filter(Boolean)
+
+const joinModelIds = (models: readonly string[]) => models.join('\n')
+
 export function ProviderDialog({
   open,
   onOpenChange,
@@ -49,6 +58,7 @@ export function ProviderDialog({
   const { t } = useTranslation()
   const [showKey, setShowKey] = useState(false)
   const [fetchingModels, setFetchingModels] = useState(false)
+  const [availableModels, setAvailableModels] = useState<string[]>([])
   const {
     register,
     handleSubmit,
@@ -59,6 +69,7 @@ export function ProviderDialog({
     getValues,
     setFocus,
     watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ProviderFormValues>({ resolver: zodResolver(providerDraftSchema), defaultValues: emptyValues })
   const kind = watch('kind')
@@ -167,6 +178,7 @@ export function ProviderDialog({
           }
         : emptyValues,
     )
+    setAvailableModels(provider?.models ?? [])
     setShowKey(false)
   }, [open, provider, reset, cancelModelRequest])
 
@@ -193,7 +205,8 @@ export function ProviderDialog({
     try {
       const models = await requestModels(values, request.controller.signal)
       if (!isCurrentModelRequest(request)) return
-      setValue('models', models.join('\n'), { shouldDirty: true, shouldValidate: true })
+      setAvailableModels(models)
+      setValue('models', joinModelIds(models), { shouldDirty: true, shouldValidate: true })
       toast.success(t('dialog.modelsFetched', { count: models.length }))
     } catch (error) {
       if (isCurrentModelRequest(request) && !isAbortError(error)) toast.error(providerErrorMessage(error))
@@ -214,7 +227,8 @@ export function ProviderDialog({
       try {
         const fetchedModels = await requestModels(values, request.controller.signal)
         if (!isCurrentModelRequest(request)) return
-        models = fetchedModels.join('\n')
+        models = joinModelIds(fetchedModels)
+        setAvailableModels(fetchedModels)
         setValue('models', models, { shouldDirty: true, shouldValidate: true })
       } catch (error) {
         if (isCurrentModelRequest(request) && !isAbortError(error)) toast.error(providerErrorMessage(error))
@@ -260,7 +274,6 @@ export function ProviderDialog({
   const { ref: nameRhfRef, ...nameField } = register('name', { onChange: cancelModelRequest })
   const baseUrlField = register('baseUrl', { onChange: cancelModelRequest })
   const apiKeyField = register('apiKey', { onChange: cancelModelRequest })
-  const modelsField = register('models', { onChange: cancelModelRequest })
   const handleDelete = () => {
     if (!provider || !onDelete) return
     cancelModelRequest()
@@ -445,7 +458,7 @@ export function ProviderDialog({
                     </small>
                   )}
                 </label>
-                <label className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[11px] font-medium text-[#aab0b1]">{t('dialog.models')}</span>
                     <button
@@ -459,16 +472,25 @@ export function ProviderDialog({
                       {fetchingModels ? t('dialog.fetchingModels') : t('dialog.fetchModels')}
                     </button>
                   </div>
-                  <textarea
-                    id="provider-models"
-                    className="min-h-[84px] w-full resize-y rounded-md border border-line bg-surface-soft px-2.5 py-2.5 text-xs leading-[1.5] text-ink outline-none placeholder:text-[#5f676e] focus:border-mint/50 aria-[invalid=true]:border-red"
-                    {...modelsField}
-                    rows={4}
-                    placeholder={t('dialog.modelsPlaceholder')}
-                    aria-invalid={Boolean(errors.models)}
-                    aria-describedby={
-                      errors.models ? 'provider-model-hint provider-models-error' : 'provider-model-hint'
-                    }
+                  <Controller
+                    control={control}
+                    name="models"
+                    render={({ field }) => (
+                      <ProviderModelSelect
+                        availableModels={availableModels}
+                        value={splitModelIds(field.value)}
+                        onChange={(nextModels) => {
+                          cancelModelRequest()
+                          field.onChange(joinModelIds(nextModels))
+                        }}
+                        onAddModels={(added) => setAvailableModels((current) => [...current, ...added])}
+                        triggerRef={field.ref}
+                        invalid={Boolean(errors.models)}
+                        describedBy={
+                          errors.models ? 'provider-model-hint provider-models-error' : 'provider-model-hint'
+                        }
+                      />
+                    )}
                   />
                   <small id="provider-model-hint" className="text-[10px] leading-[1.45] text-[#687078]">
                     {t('dialog.modelHint')}
@@ -478,7 +500,7 @@ export function ProviderDialog({
                       {t('validation.models')}
                     </small>
                   )}
-                </label>
+                </div>
                 <div className="flex items-start gap-2 rounded-md border border-yellow/15 bg-yellow/7 p-2.5 text-[#aa9e7c]">
                   <span className="grid size-4 shrink-0 place-items-center rounded-full bg-yellow font-mono text-[10px] font-bold text-[#252014]">
                     !
