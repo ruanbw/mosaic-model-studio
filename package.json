@@ -16,7 +16,8 @@
     "typecheck": "tsc -b",
     "typecheck:test": "tsc -p tsconfig.app.json --noEmit",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sync:providers": "node scripts/sync-providers.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",
